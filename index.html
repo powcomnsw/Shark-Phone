@@ -58,6 +58,23 @@ a.pill{text-decoration:none}ol{padding-left:20px;font-size:14px;line-height:1.5;
 .note{background:var(--mint);border-radius:14px;padding:10px 12px;font-size:13.5px;margin-top:10px}
 p{font-size:14px;line-height:1.45;margin-top:8px}
 [hidden]{display:none!important}
+/* Trips (0.6.2): the same block in webapp/index.html and assets/live/index.html */
+.wbars{display:flex;align-items:flex-end;margin-top:14px}.wbars div{flex:1;margin:0 3px;text-align:center;display:flex;flex-direction:column;justify-content:flex-end;height:142px}
+.wbars i{display:flex;flex-direction:column;border-radius:8px;background:var(--mint);overflow:hidden}.wbars i.z{height:6px;background:rgba(238,242,243,.12)}
+.wbars i b.f{display:block;background:var(--on)}.wbars .val{font-size:12px;font-weight:700;margin-bottom:4px;white-space:nowrap}
+.wbars .day{display:block;margin-top:6px;font-size:13px;opacity:.6}.wbars .day.now{opacity:1;font-weight:800}.wbars .km{display:block;font-size:10.5px;opacity:.5;min-height:13px;white-space:nowrap}
+.sq{display:inline-block;width:9px;height:9px;border-radius:3px;background:var(--mint);margin-right:5px}.sq.f{background:var(--on)}
+.tr{display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid rgba(18,22,26,.07)}.tr:last-child{border-bottom:0}
+.tr .tl{flex:1;min-width:0;margin-right:10px}.tr .w{font-size:14px;font-weight:600}.tr .s{font-size:12px;opacity:.6;margin-top:2px}
+.tr .k{font-size:24px;font-weight:800;white-space:nowrap}.tr .k small{font-size:11px;font-weight:600;margin-left:2px}
+.tr .m{font-size:20px;font-weight:800;white-space:nowrap;text-align:right}.tr .m small{display:block;font-size:11px;font-weight:400;opacity:.6}
+.tr.tap{cursor:pointer}
+.pill.s{height:32px;padding:0 12px;font-size:12.5px}
+.shade{position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(18,22,26,.35);z-index:5}
+.sheet{position:fixed;left:0;right:0;bottom:0;max-width:520px;margin:auto;background:#fff;border-radius:26px 26px 0 0;padding:18px 16px calc(env(safe-area-inset-bottom) + 24px);z-index:6}
+.step{display:flex;align-items:center;justify-content:center;margin-top:14px}.step b{font-size:40px;font-weight:800;margin:0 18px}
+.b.ink .pill{background:#2A2F35;color:var(--on)}.b.ink .pill.on{background:var(--mint);color:var(--ink)}
+.step .round{width:52px;height:52px;border-radius:50%;border:0;background:var(--soft);font:800 24px A,sans-serif;color:var(--ink);display:inline-flex;align-items:center;justify-content:center}
 </style></head><body>
 <div id="app"></div>
 <nav class="nav" id="nav" hidden><button data-t="truck">Shark</button><button data-t="trips">Trips</button><button data-t="more">More</button></nav>
@@ -73,7 +90,7 @@ const $ = s => document.querySelector(s), app = $("#app"), nav = $("#nav");
 const store = { get: k => { try { return localStorage.getItem("shark_" + k) } catch (e) { return null } },
   set: (k, v) => { try { v == null ? localStorage.removeItem("shark_" + k) : localStorage.setItem("shark_" + k, v) } catch (e) {} } };
 const demo = /[?&]demo/.test(location.search);
-let tab = "truck", data = null, problem = null, access = null, accessUntil = 0, tripTab = "trips";
+let tab = "truck", data = null, problem = null, access = null, accessUntil = 0;
 
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const money = v => v == null ? null : "$" + Number(v).toFixed(2);
@@ -114,14 +131,14 @@ async function token() {
   access = j.access_token; accessUntil = Date.now() + ((j.expires_in || 3600) - 120) * 1000;
   return access;
 }
-async function download() {
+async function download(path = FILE) {
   const t = await token();
   let last;
   // Dropbox's download endpoint has been reported to fail its browser pre-flight now and then: try it, then a temporary link
   for (let i = 0; i < 2; i++) {
     try {
       const r = await fetch("https://content.dropboxapi.com/2/files/download", { method: "POST",
-        headers: { Authorization: "Bearer " + t, "Dropbox-API-Arg": JSON.stringify({ path: FILE }) } });
+        headers: { Authorization: "Bearer " + t, "Dropbox-API-Arg": JSON.stringify({ path }) } });
       if (r.status === 409) throw Object.assign(new Error("The Shark hasn't saved anything to this Dropbox yet"), { final: true });
       if (!r.ok) throw new Error("Dropbox said " + r.status);
       return await r.json();
@@ -129,7 +146,7 @@ async function download() {
   }
   try {
     const r = await fetch("https://api.dropboxapi.com/2/files/get_temporary_link", { method: "POST",
-      headers: { Authorization: "Bearer " + t, "Content-Type": "application/json" }, body: JSON.stringify({ path: FILE }) });
+      headers: { Authorization: "Bearer " + t, "Content-Type": "application/json" }, body: JSON.stringify({ path }) });
     if (r.status === 409) throw Object.assign(new Error("The Shark hasn't saved anything to this Dropbox yet"), { final: true });
     const j = await r.json();
     return await (await fetch(j.link)).json();
@@ -168,36 +185,130 @@ function truckPage() {
       <div class="big">${d.trip.km}<small>km</small></div><div class="sub" style="margin-top:6px">${tripBits(d.trip)}</div></div>` : "");
 }
 const tripBits = t => [t.kwh != null ? t.kwh + " kWh" : null, t.litres ? t.litres + " L" : null, money(t.cost), t.estimated ? "estimated" : null].filter(Boolean).join(" · ") || "Energy not reported";
-function tripsPage() {
-  const d = data, w = d.week || {}, trips = d.trips || [], charges = d.charges || [];
-  // this week's cost per day, Monday first, from the trips in the file
+// the Dropbox page's hooks for the shared Trips code below: it only reads (no price changes), and opens the newest
+// workbook the Shark sent to Dropbox
+let d = null;   // the shared code reads the status as d
+const TRIPS_EDIT = false, TRIPS_EXCEL_BUTTON = "Open latest Excel",
+  TRIPS_EXCEL_TEXT = "The Shark sends its Excel workbook to your Dropbox (Trips → Reports → Export to Excel, on the Shark or its Wi-Fi page). This opens the newest one.";
+const act = null, rerender = () => render();
+async function tripsAll() { return demo ? { trips: d.report.trips.filter(t => !t.live) } : await download("/shark-trips.json"); }
+async function tripsExcel() {
+  if (demo) return { message: "Sample data: no workbook to open." };
+  const t = await token();
+  const r = await fetch("https://api.dropboxapi.com/2/files/list_folder", { method: "POST",
+    headers: { Authorization: "Bearer " + t, "Content-Type": "application/json" }, body: JSON.stringify({ path: "" }) });
+  if (!r.ok) throw new Error(r.status === 409 ? "Dropbox couldn't list the folder" : "Dropbox said " + r.status);
+  const files = ((await r.json()).entries || []).filter(e => /^SharkCentral-Energy-\d{8}\.xlsx$/.test(e.name))
+    .sort((a, b) => (b.server_modified || "").localeCompare(a.server_modified || ""));
+  if (!files.length) return { message: "No workbook in your Dropbox yet: press Export to Excel on the Shark first." };
+  const l = await fetch("https://api.dropboxapi.com/2/files/get_temporary_link", { method: "POST",
+    headers: { Authorization: "Bearer " + t, "Content-Type": "application/json" }, body: JSON.stringify({ path: files[0].path_lower }) });
+  if (!l.ok) throw new Error("Dropbox said " + l.status);
+  return { message: "Newest: " + files[0].name + " (saved " + when(Date.parse(files[0].server_modified)) + ")", link: (await l.json()).link };
+}
+// ---- Trips (0.6.2, owner 2026-11-23: "the records in both the car and the app should be the same") ----
+// The Shark works out every figure and every word of its own Trips page (TripsReport on the unit) and sends them in
+// d.report; this code only lays them out. The same block is in webapp/index.html and app/src/main/assets/live/index.html:
+// change both. Page hooks: tripsAll() -> {trips}, tripsExcel() (the Excel button), TRIPS_EDIT (price editing).
+let repTab = "trips", repSub = "weeks", allTrips = null, allBusy = false, priceFor = null, priceVal = 0, xlMsg = null, xlBusy = false, xlLink = null;
+function tripsWeekBars(d) {
+  const w = d.week || {}, trips = d.trips || [];
   const now = new Date(), mon = new Date(now.getFullYear(), now.getMonth(), now.getDate() - ((now.getDay() + 6) % 7)).getTime();
-  // per day: electric and fuel cost (split with this week's own price per kWh / L) and km; Monday first
   const inWeek = trips.filter(t => { const i = Math.floor((t.start - mon) / 864e5); return i >= 0 && i < 7; });
   const kwhSum = inWeek.reduce((a, t) => a + (t.kwh || 0), 0), lSum = inWeek.reduce((a, t) => a + (t.litres || 0), 0);
   const pk = kwhSum > 0 ? (w.electric || 0) / kwhSum : 0, pl = lSum > 0 ? (w.fuel || 0) / lSum : 0;
   const days = [0, 1, 2, 3, 4, 5, 6].map(() => ({ e: 0, f: 0, km: 0 }));
   let weekKm = 0;
-  inWeek.forEach(t => { const d = days[Math.floor((t.start - mon) / 864e5)];
+  inWeek.forEach(t => { const x = days[Math.floor((t.start - mon) / 864e5)];
     let e = (t.kwh || 0) * pk, f = (t.litres || 0) * pl;
-    if (!pk && !pl) e = t.cost || 0;              // no split known: the whole trip as one colour
-    d.e += e; d.f += f; d.km += t.km || 0; weekKm += t.km || 0; });
-  const today = (now.getDay() + 6) % 7;
-  const top = Math.max(...days.map(d => d.e + d.f), 0.01);
+    if (!pk && !pl) e = t.cost || 0;
+    x.e += e; x.f += f; x.km += t.km || 0; weekKm += t.km || 0; });
+  const today = (now.getDay() + 6) % 7, top = Math.max(...days.map(x => x.e + x.f), 0.01);
   const short = v => v >= 10 ? "$" + Math.round(v) : "$" + v.toFixed(2);
-  const bars = days.map((d, i) => { const v = d.e + d.f, h = v ? Math.max(10, Math.round(v / top * 78)) : 0;
+  const bars = days.map((x, i) => { const v = x.e + x.f, h = v ? Math.max(10, Math.round(v / top * 78)) : 0;
     return `<div><span class="val">${v ? short(v) : ""}</span>` +
-      (v ? `<i style="height:${h}px">${d.f ? `<b class="f" style="height:${Math.round(d.f / v * 100)}%"></b>` : ""}</i>` : `<i class="z"></i>`) +
-      `<span class="day${i === today ? " now" : ""}">${"MTWTFSS"[i]}</span><span class="km">${d.km ? Math.round(d.km) + " km" : ""}</span></div>`; }).join("");
-  const list = tripTab === "trips"
-    ? (trips.length ? trips.map(t => `<div class="line">${shortWhen(t.start)} · ${t.km} km<span>${tripBits(t)}</span></div>`).join("") : `<p class="sub">No trips recorded yet</p>`)
-    : (charges.length ? charges.map(c => `<div class="line">${shortWhen(c.start)} · ${c.from}% → ${c.to}%<span>${[c.kwh != null ? "+" + c.kwh + " kWh" : null, money(c.cost), c.estimated ? "estimated" : null].filter(Boolean).join(" · ")}</span></div>`).join("") : `<p class="sub">No charges recorded yet</p>`);
-  return head("Trips") +
-    `<div class="b ink"><div class="lab">This week</div><div class="corner">Last week ${money(w.prev || 0)}</div><div class="bars">${bars}</div>
-      <div style="font-size:26px;font-weight:800;margin-top:10px">${money(w.cost || 0)} · ${(Math.round(weekKm * 10) / 10)} km</div><div class="sub" style="font-size:13px;margin-top:4px"><span class="dot"></span>electric ${money(w.electric || 0)} &nbsp; <span class="dot f"></span>fuel ${money(w.fuel || 0)}</div></div>
-     <div class="b"><div class="row" style="margin-top:0"><button class="pill ${tripTab === "trips" ? "on" : ""}" data-tt="trips">Trips</button><button class="pill ${tripTab === "charges" ? "on" : ""}" data-tt="charges">Charging</button></div>
-      <div style="margin-top:6px">${list}</div></div>`;
+      (v ? `<i style="height:${h}px">${x.f ? `<b class="f" style="height:${Math.round(x.f / v * 100)}%"></b>` : ""}</i>` : `<i class="z"></i>`) +
+      `<span class="day${i === today ? " now" : ""}">${"MTWTFSS"[i]}</span><span class="km">${x.km ? Math.round(x.km) + " km" : ""}</span></div>`; }).join("");
+  return `<div class="b ink"><div class="lab">This week</div><div class="corner">Last week ${money(w.prev || 0)}</div><div class="wbars">${bars}</div>
+    <div style="font-size:26px;font-weight:800;margin-top:10px">${money(w.cost || 0)} · ${Math.round(weekKm * 10) / 10} km</div>
+    <div class="sub" style="font-size:13px;margin-top:4px;opacity:.7"><span class="sq"></span>electric ${money(w.electric || 0)} &nbsp; <span class="sq f"></span>fuel ${money(w.fuel || 0)}</div></div>`;
 }
+const tripRow = t => `<div class="tr${!t.live && TRIPS_EDIT ? " tap" : ""}"${!t.live && TRIPS_EDIT ? ` data-edit="${t.start}"` : ""}><div class="tl"><div class="w">${esc(t.title)}</div><div class="s">${esc(t.sub)}</div></div><div class="k">${Number(t.km).toFixed(1)}<small>km</small></div></div>`;
+function tripsPage() {
+  const r = d.report;
+  const pills = (key, cur, list) => list.map(([v, label]) => `<button class="pill s ${cur === v ? "on" : ""}" data-${key}="${v}">${label}</button>`).join("");
+  const tabs = `<div class="row" style="margin-top:0">${pills("rt", repTab, [["trips", "Trips"], ["charging", "Charging"], ["reports", "Reports"]])}</div>`;
+  // a Shark not yet on 0.6.2 sends no report: its last trips as before, so the hosted page still works in between
+  if (!r) return head("Trips") + tripsWeekBars(d) + `<div class="b">${(d.trips || []).map(t => `<div class="line">${shortWhen(t.start)} · ${t.km} km<span>${[t.kwh != null ? t.kwh + " kWh" : null, t.litres ? t.litres + " L" : null, money(t.cost)].filter(Boolean).join(" · ") || "Energy not reported"}</span></div>`).join("") || `<p class="sub">No trips recorded yet</p>`}
+    <p class="sub" style="font-size:12px">Update Shark Central on the Shark for its full trip records here.</p></div>`;
+  if (allTrips && allTrips.length !== r.tripCount) allTrips = null;   // a new trip since "Show all": back to the newest
+  let body;
+  if (repTab === "charging") {
+    const charges = d.charges || [];
+    body = charges.length ? charges.map(c => `<div class="line">${shortWhen(c.start)} · ${c.from}% → ${c.to}%<span>${[c.kwh != null ? "+" + c.kwh + " kWh" : null, money(c.cost), c.estimated ? "estimated" : null].filter(Boolean).join(" · ")}</span></div>`).join("") : `<p class="sub">No charges recorded yet</p>`;
+  } else if (repTab === "reports") {
+    const sub = `<div class="row" style="margin-top:8px">${pills("rs", repSub, [["weeks", "Weeks"], ["months", "Months"], ["cost", "Cost per km"]])}</div>`;
+    if (repSub === "cost") {
+      const c = r.cost || {};
+      body = sub + (c.lines || []).map(l => `<div class="tr"><div class="tl"><div class="w">${esc(l.title)}</div><div class="s">${esc(l.note)}</div></div><div class="m">${esc(l.value)}<small>${esc(l.perKm)}</small></div></div>`).join("") +
+        `<p style="font-size:13px">${esc(c.summary || "")}</p><div class="tr" style="border:0;margin-top:6px"><div class="tl"><div class="w">Petrol-only use</div><div class="s">Change it on the Shark: Trips → Reports → Cost per km</div></div><div class="m">${esc(c.petrol || "")}</div></div>`;
+    } else {
+      body = sub + (r[repSub] || []).map(p => `<div class="tr"><div class="tl"><div class="w">${esc(p.title)}</div><div class="s">${esc(p.sub)}</div></div><div class="m">${esc(p.cost)}<small>${p.trips ? esc(p.km) + " km" + (p.perKm ? " · " + esc(p.perKm) : "") : ""}</small></div></div>`).join("");
+    }
+  } else {
+    const live = (r.trips || []).filter(t => t.live);
+    const list = live.concat(allTrips ? allTrips : (r.trips || []).filter(t => !t.live));
+    const shown = list.filter(t => !t.live).length;
+    body = `<div class="sub" style="margin-top:10px">${esc(r.prices && r.prices.text || "")}</div>` +
+      (list.length ? list.map(tripRow).join("") : `<p class="sub">No trips yet. Each one is recorded from the car going into Ready to it leaving Ready.</p>`) +
+      (shown < r.tripCount ? `<div class="row"><button class="pill" data-all="1">${allBusy ? "Loading…" : "Show all " + r.tripCount + " trips"}</button></div>` : "") +
+      (TRIPS_EDIT && list.length ? `<p class="sub" style="font-size:12px">Tap a trip to give it its own electricity price, for a public charger.</p>` : "");
+  }
+  const totals = (r.totals || []).map(t => `<div class="tr"><div class="tl"><div class="w">${esc(t.name)} · ${t.trips} trip${t.trips === 1 ? "" : "s"}</div><div class="s">${esc(t.sub)}</div></div><div class="m">${esc(t.cost)}<small>${esc(t.km)} km</small></div></div>`).join("");
+  const excel = repTab === "reports" ? `<div class="b ink"><div class="lab">Excel</div><p style="opacity:.75;font-size:13px">${esc(xlMsg || TRIPS_EXCEL_TEXT)}</p>
+    <div class="row">${xlLink ? `<a class="pill on" href="${xlLink}" target="_blank" rel="noopener" download>Download</a>` : ""}<button class="pill ${xlLink ? "" : "on"}" data-xl="1">${xlBusy ? "Working…" : TRIPS_EXCEL_BUTTON}</button></div></div>` : "";
+  return head("Trips") + tripsWeekBars(d) + (totals ? `<div class="b">${totals}</div>` : "") + `<div class="b">${tabs}${body}</div>` + excel + priceSheet(r);
+}
+function priceSheet(r) {
+  if (!TRIPS_EDIT || priceFor == null) return "";
+  const t = (allTrips || r.trips || []).find(x => x.start === priceFor);
+  if (!t) { priceFor = null; return ""; }
+  const setup = r.prices.kwh, cost = (t.kwh || 0) * priceVal + (t.litres || 0) * r.prices.litre;
+  return `<div class="shade" data-pr="cancel"></div><div class="sheet"><div class="lab">${esc(t.title.replace(/ · own price$/, ""))} · ${Number(t.km).toFixed(1)} km${t.kwh != null ? " · " + Number(t.kwh).toFixed(1) + " kWh" : ""}</div>
+    <p style="margin-top:4px">Electricity price for this trip, for a public charger. Setup's price is ${money(setup)}/kWh.</p>
+    <div class="step"><button class="round" data-pr="-">−</button><b>${money(priceVal)}</b><button class="round" data-pr="+">+</button></div>
+    <div class="sub" style="text-align:center;margin-top:4px">Trip cost ${t.kwh == null && t.litres == null ? "–" : money(cost)}</div>
+    <div class="row" style="justify-content:center;margin-top:16px"><button class="pill" data-pr="setup">Use Setup's price</button><button class="pill" data-pr="cancel">Cancel</button><button class="pill on" data-pr="save">Save</button></div>
+    <p class="sub" style="text-align:center;font-size:12px;margin-top:12px">Saved on the Shark, so the car, this page and Dropbox all show it.</p></div>`;
+}
+function bindTrips() {
+  app.querySelectorAll("[data-rt]").forEach(b => b.onclick = () => { repTab = b.dataset.rt; rerender(); });
+  app.querySelectorAll("[data-rs]").forEach(b => b.onclick = () => { repSub = b.dataset.rs; rerender(); });
+  app.querySelectorAll("[data-all]").forEach(b => b.onclick = async () => {
+    if (allBusy) return; allBusy = true; rerender();
+    try { allTrips = (await tripsAll()).trips || []; } catch (e) { xlMsg = null; allTrips = null; }
+    allBusy = false; rerender();
+  });
+  app.querySelectorAll("[data-edit]").forEach(b => b.onclick = () => {
+    const t = (allTrips || (d.report && d.report.trips) || []).find(x => x.start === Number(b.dataset.edit));
+    if (!t) return; priceFor = t.start; priceVal = t.priceKwh != null ? t.priceKwh : d.report.prices.kwh; rerender();
+  });
+  app.querySelectorAll("[data-pr]").forEach(b => b.onclick = async () => {
+    const a = b.dataset.pr;
+    if (a === "cancel") { priceFor = null; return rerender(); }
+    if (a === "+" || a === "-") { priceVal = Math.min(2, Math.max(0, Math.round((priceVal + (a === "+" ? 0.01 : -0.01)) * 100) / 100)); return rerender(); }
+    if (a === "setup") { priceVal = d.report.prices.kwh; return rerender(); }
+    const start = priceFor; priceFor = null;
+    await act("price", start + "," + priceVal.toFixed(2));
+    if (allTrips) { try { allTrips = (await tripsAll()).trips || []; } catch (e) {} rerender(); }
+  });
+  app.querySelectorAll("[data-xl]").forEach(b => b.onclick = async () => {
+    if (xlBusy) return; xlBusy = true; xlLink = null; xlMsg = null; rerender();
+    try { const r = await tripsExcel(); xlMsg = r.message; xlLink = r.link || null; } catch (e) { xlMsg = "That didn't work: " + (e.message || e); }
+    xlBusy = false; rerender();
+  });
+}
+
 function morePage() {
   return head("More") +
     `<div class="b"><div class="lab">Where this comes from</div><p>The Shark saves its readings to a file in your Dropbox every three minutes while it is on, and once more when it is switched off. This page only reads that file: it can't change anything in the Shark.</p>
@@ -217,6 +328,7 @@ function setupPage(note) {
 }
 
 function render(note) {
+  d = data;
   const linked = demo || store.get("refresh");
   nav.hidden = !linked;
   if (!linked) { app.innerHTML = setupPage(note); wireSetup(); return; }
@@ -227,7 +339,7 @@ function render(note) {
   const r = $("#refresh"); if (r) r.onclick = load;
   const rl = $("#reload"); if (rl) rl.onclick = load;
   const so = $("#signout"); if (so) so.onclick = () => { if (confirm("Disconnect this phone from Dropbox?")) { ["refresh", "verifier"].forEach(k => store.set(k, null)); data = null; access = null; render(); } };
-  app.querySelectorAll("[data-tt]").forEach(b => b.onclick = () => { tripTab = b.dataset.tt; render(); });
+  bindTrips();
 }
 function wireSetup() {
   const next = $("#next"), open = $("#open"), connect = $("#connect"), back = $("#back");
@@ -246,17 +358,34 @@ async function load() {
   try { data = await download(); problem = null; } catch (e) { problem = e.message || String(e); }
   render();
 }
+// 0.6.2: a made-up Trips report in the Shark's own words, for "See it with sample data"
+function sampleReport(now, h) {
+  const tr = (ago, min, km, sub, extra) => Object.assign({ start: now - ago * h, end: now - ago * h + min * 6e4, km, title: shortWhen(now - ago * h) + " · " + min + " min", sub }, extra || {});
+  const trips = [tr(0.3, 24, 12.4, "2.8 kWh · $0.84 · 22.6 kWh/100", { live: true, title: "Now · 24 min" }), tr(12, 31, 18.4, "3.9 kWh · $1.17 · 21.2 kWh/100"),
+    tr(23, 30, 18.1, "4.1 kWh · $2.26 · 22.7 kWh/100", { own: true, priceKwh: 0.55, title: shortWhen(now - 23 * h) + " · 30 min · own price" }),
+    tr(40, 52, 46, "6.2 kWh · 1.4 L · $4.66 · 13.5 kWh/100"), tr(45, 14, 9.2, "2.0 kWh · $0.60 · 21.7 kWh/100")];
+  const wk = (t, n, km, kwh, l, ev, cost, pk) => ({ title: t, sub: n + " trips · " + kwh + " kWh · " + l + " L · " + ev + "% on electricity", perKm: "$" + pk + "/km", km: String(km), cost: "$" + cost, trips: n });
+  return { prices: { kwh: 0.3, litre: 2, text: "Prices in Setup: $0.30/kWh · $2.00/L" }, tripCount: 4, trips,
+    totals: [{ name: "7 days", trips: 4, km: "92", cost: "$8.69", sub: "16.2 kWh · 1.4 L · 17.6 kWh/100 km" },
+      { name: "30 days", trips: 4, km: "92", cost: "$8.69", sub: "16.2 kWh · 1.4 L · 17.6 kWh/100 km" },
+      { name: "All recorded", trips: 4, km: "92", cost: "$8.69", sub: "16.2 kWh · 1.4 L · 17.6 kWh/100 km" }],
+    weeks: [wk("This week · so far", 4, 92, 16.2, 1.4, 50, "8.69", "0.09")], months: [wk("This month · so far", 4, 92, 16.2, 1.4, 50, "8.69", "0.09")],
+    cost: { lines: [{ title: "What it cost", note: "4 trips · 92 km · your mix of electric and petrol", value: "$8.69", perKm: "$0.09 per km" },
+      { title: "As electric only", note: "Needs 5 electric-only trips and 50 km (you have 3, 46 km)", value: "–", perKm: "" },
+      { title: "As petrol only", note: "at 8.5 L/100 km, the figure you set below", value: "$15.64", perKm: "$0.17 per km" }],
+      summary: "Against petrol only, your mix saved $6.95 (44%).", petrol: "8.5 L/100" } };
+}
 function sample() {
   const now = Date.now(), h = 36e5, off = /demo=off/.test(location.search);
   const t = (ago, km, kwh, litres) => ({ start: now - ago * h, end: now - ago * h + 25 * 6e4, km, kwh, litres, cost: +(kwh * 0.3 + (litres || 0) * 2).toFixed(2) });
   return { v: 1, updated: off ? now - 5 * h : now - 20e3, app: "0.4.30", state: off ? "off" : "on", battery: { pct: 60, km: 43 }, fuel: { pct: 83, km: 566 }, rangeKm: 609, odoKm: 4812,
     outsideC: 17, tyresPsi: [37.9, 37.9, 41.3, 41.6], body: { locked: off, doorsOpen: 0, windowsOpen: 0 }, climate: off ? undefined : { on: true, driver: 21, passenger: 22, fan: 3 }, driveMode: "Eco",
     trip: off ? undefined : t(0.3, 12.4, 2.8, 0), trips: [t(12, 18.4, 3.9, 0), t(23, 18.1, 4.1, 0), t(40, 46, 6.2, 1.4), t(45, 9.2, 2, 0)],
-    week: { cost: 14.2, prev: 19.6, electric: 9.5, fuel: 4.7 }, charges: [{ start: now - 30 * h, end: now - 27 * h, from: 41, to: 91, kwh: 14.8, cost: 4.44, estimated: true }] };
+    report: sampleReport(now, h), week: { cost: 14.2, prev: 19.6, electric: 9.5, fuel: 4.7 }, charges: [{ start: now - 30 * h, end: now - 27 * h, from: 41, to: 91, kwh: 14.8, cost: 4.44, estimated: true }] };
 }
 // Home Screen copies of this page keep an old copy for a while (GitHub Pages lets phones cache it ~10 min, iOS longer):
 // version.json is fetched fresh each time, and a newer one reloads the page at an address the phone hasn't cached.
-const PAGE_VERSION = "5";
+const PAGE_VERSION = "6";
 async function checkVersion() {
   try {
     const v = (await (await fetch("version.json?t=" + Date.now(), { cache: "no-store" })).json()).v;

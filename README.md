@@ -15,3 +15,10 @@ truck). It only reads; nothing here reaches or changes the truck.
   reading the car didn't give is absent. Written by `remote/PhoneStatus.kt`; `shark-status.txt` beside it is
   the same as plain lines.
 - Fonts: Archivo (SIL OFL). No BYD imagery in this folder.
+
+- **Trips (0.6.2):** the Trips tab shows the Shark's own Trips page: totals, the trip list (`report` in
+  `shark-status.json`; "Show all" reads `shark-trips.json`, which the Shark uploads only when a trip is added or
+  its price changes), Reports (weeks, months, cost per km) and Charging. Every figure and word comes from the Shark,
+  so it matches the car. "Open latest Excel" lists the app folder for the newest `SharkCentral-Energy-*.xlsx`, which
+  needs the Dropbox app's `files.metadata.read` permission (the Shark needs it too). The same Trips code is in the
+  Shark's Wi-Fi page (`app/src/main/assets/live/index.html`): change both.
