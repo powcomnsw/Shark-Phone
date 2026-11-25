@@ -16,7 +16,7 @@
 @font-face{font-family:A;src:url(archivo_extrabold.ttf);font-weight:800;font-display:swap}
 :root{--paper:#E8EDEE;--ink:#12161A;--mint:#62D2DD;--white:#fff;--stone:#D3DDE0;--track:#DFE5E7;--on:#EEF2F3;--soft:#EDF0F1}
 *{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
-html,body{height:100%}
+html{height:100%}body{min-height:100%} /* min-height: with height the bottom padding is lost once the page overflows, which hid the last card behind the bar */
 body{font-family:A,-apple-system,Helvetica,Arial,sans-serif;background:var(--paper);color:var(--ink);
  padding:calc(env(safe-area-inset-top) + 14px) 12px calc(env(safe-area-inset-bottom) + 100px);max-width:520px;margin:auto;-webkit-text-size-adjust:100%}
 .top{display:flex;justify-content:space-between;align-items:center;padding:0 6px 12px;gap:8px}
@@ -43,6 +43,10 @@ body{font-family:A,-apple-system,Helvetica,Arial,sans-serif;background:var(--pap
 .kv div b{display:block;font-size:19px;font-weight:800}
 .title{font-size:30px;font-weight:800;margin-top:14px;line-height:1.1}
 .nav{position:fixed;left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom) + 14px);max-width:496px;margin:auto;background:var(--ink);border-radius:99px;height:64px;display:flex;align-items:center;justify-content:space-around;padding:0 8px}
+/* docked: a paper-coloured strip behind the pill, so the page scrolls to its top edge and never runs under the bar (owner 2026-11-25) */
+.nav{z-index:2}
+.dock{position:fixed;left:0;right:0;bottom:0;height:calc(env(safe-area-inset-bottom) + 92px);background:var(--paper);z-index:1}
+.nav[hidden]+.dock{display:none}
 .nav button{color:var(--on);font:600 13px A,sans-serif;opacity:.6;padding:12px 22px;border-radius:99px;background:none;border:0}
 .nav button.cur{background:var(--mint);color:var(--ink);opacity:1}
 .bars{display:flex;align-items:flex-end;gap:6px;margin-top:14px}
@@ -77,7 +81,7 @@ p{font-size:14px;line-height:1.45;margin-top:8px}
 .step .round{width:52px;height:52px;border-radius:50%;border:0;background:var(--soft);font:800 24px A,sans-serif;color:var(--ink);display:inline-flex;align-items:center;justify-content:center}
 </style></head><body>
 <div id="app"></div>
-<nav class="nav" id="nav" hidden><button data-t="truck">Shark</button><button data-t="trips">Trips</button><button data-t="more">More</button></nav>
+<nav class="nav" id="nav" hidden><button data-t="truck">Shark</button><button data-t="trips">Trips</button><button data-t="more">More</button></nav><div class="dock"></div>
 <script>
 "use strict";
 // Shark Central's phone page. It reads one file, shark-status.json, that the truck leaves in the owner's own
@@ -175,14 +179,43 @@ function truckPage() {
   const facts = [["Range", d.rangeKm != null ? d.rangeKm + " km" : null], ["Odometer", d.odoKm != null ? d.odoKm.toLocaleString() + " km" : null],
     ["Drive mode", d.driveMode], ["Outside", d.outsideC != null ? d.outsideC + "°" : null],
     ["Climate", d.climate ? (d.climate.on ? "On, set to " + d.climate.driver + "°" : "Off") : null]].filter(f => f[1] != null);
-  return head("Shark 6") + seen +
+  return head("Shark 6") + seen + jawsCard(d.jaws) +
     `<div class="grid"${seen ? "" : ' style="margin-top:0"'}>${pct("Battery", d.battery, "")}${pct("Fuel", d.fuel, "k")}</div>` +
     (lock || tyres ? `<div class="b stone${old}"><div class="lab">${esc(lock || "Tyres")}</div>${ty ? '<div class="corner">Tyres, psi</div>' : ""}${tyres}</div>` : "") +
     (facts.length ? `<div class="b${old}">${facts.map(f => `<div class="line">${f[0]}<span class="val" style="opacity:1;font-weight:600;font-size:14px">${esc(f[1])}</span></div>`).join("")}</div>` : "") +
     (fresh && d.liveUrls && d.liveUrls.length ? `<a class="b mint" style="display:block;text-decoration:none" href="${esc(d.liveUrls[0])}"><div class="lab">At the Shark?</div>
       <div style="font-size:20px;font-weight:800;margin-top:4px">Open live controls</div><div class="sub" style="margin-top:4px">Climate, drive mode, music and setup. Your phone needs to be on the Shark's Wi-Fi.</div></a>` : "") +
+    (d.parked && !d.trip ? parkedCard(d.parked) : "") +
     (d.trip ? `<div class="b mint"><div class="lab">This trip</div><div class="corner">Started ${shortWhen(d.trip.start)}</div>
       <div class="big">${d.trip.km}<small>km</small></div><div class="sub" style="margin-top:6px">${tripBits(d.trip)}</div></div>` : "");
+}
+// 0.6.17: Jaws while armed, and "Since you parked" in the Shark's own words (ParkedReceipt on the unit)
+let snapPic = { at: 0, url: null, busy: false };
+function jawsCard(j) {
+  if (!j) return "";
+  const s = j.snap;
+  if (s && s.at !== snapPic.at && !snapPic.busy && !demo) {
+    snapPic.busy = true;
+    (async () => {
+      try {
+        const t = await token();
+        const r = await fetch("https://api.dropboxapi.com/2/files/get_temporary_link", { method: "POST",
+          headers: { Authorization: "Bearer " + t, "Content-Type": "application/json" }, body: JSON.stringify({ path: "/" + s.file }) });
+        if (r.ok) snapPic = { at: s.at, url: (await r.json()).link, busy: false }; else snapPic.busy = false;
+      } catch (e) { snapPic.busy = false; }
+      render();
+    })();
+  }
+  const pic = s && snapPic.at === s.at && snapPic.url ? `<img src="${esc(snapPic.url)}" alt="Last person Jaws saw" style="display:block;width:100%;border-radius:16px;margin-top:12px">
+    <div class="sub" style="margin-top:6px">Person · ${esc(s.camera)} · ${shortWhen(s.at)}</div>` : "";
+  const last = j.last ? `<div class="line">Last found<span class="val" style="opacity:1;font-weight:600;font-size:14px">${esc(j.last.what)}${j.last.camera ? " · " + esc(j.last.camera) : ""} · ${shortWhen(j.last.at)}${j.last.clips > 1 ? " · " + j.last.clips + " clips" : ""}</span></div>` : "";
+  const batt = j.from != null || j.to != null ? `<div class="line">Battery<span class="val" style="opacity:1;font-weight:600;font-size:14px">${j.from != null ? j.from + "%" : "–"} → ${j.to != null ? j.to + "%" : "–"}</span></div>` : "";
+  return `<div class="b mint"><div class="lab">Jaws armed</div><div class="corner">Since ${shortWhen(j.since)}</div>
+    <div class="big">${j.kept}<small>clips kept</small></div>${batt}${last}${pic}</div>`;
+}
+function parkedCard(p) {
+  return `<div class="b"><div class="lab">Since you parked</div><div class="corner">${esc(p.since)}</div><div class="big" style="font-size:40px">${esc(p.big)}</div>
+    ${(p.rows || []).map(r => `<div class="line">${esc(r[0])}<span class="val" style="opacity:1;font-weight:600;font-size:14px">${esc(r[1])}</span></div>`).join("")}</div>`;
 }
 const tripBits = t => [t.kwh != null ? t.kwh + " kWh" : null, t.litres ? t.litres + " L" : null, money(t.cost), t.estimated ? "estimated" : null].filter(Boolean).join(" · ") || "Energy not reported";
 // the Dropbox page's hooks for the shared Trips code below: it only reads (no price changes), and opens the newest
@@ -381,11 +414,13 @@ function sample() {
   return { v: 1, updated: off ? now - 5 * h : now - 20e3, app: "0.4.30", state: off ? "off" : "on", battery: { pct: 60, km: 43 }, fuel: { pct: 83, km: 566 }, rangeKm: 609, odoKm: 4812,
     outsideC: 17, tyresPsi: [37.9, 37.9, 41.3, 41.6], body: { locked: off, doorsOpen: 0, windowsOpen: 0 }, climate: off ? undefined : { on: true, driver: 21, passenger: 22, fan: 3 }, driveMode: "Eco",
     trip: off ? undefined : t(0.3, 12.4, 2.8, 0), trips: [t(12, 18.4, 3.9, 0), t(23, 18.1, 4.1, 0), t(40, 46, 6.2, 1.4), t(45, 9.2, 2, 0)],
+    jaws: off ? { since: now - 5 * h, kept: 7, from: 72, to: 71, last: { what: "Person", camera: "front, driver", at: now - 40 * 6e4, clips: 2 } } : undefined,
+    parked: off ? { since: "today 06:10", at: now - 5 * h, big: "5 h 0 min", rows: [["Battery", "72% → 71%"], ["Charging", "none recorded"], ["Jaws", "armed 5 h 0 min"], ["Jaws kept", "3 clips with someone or something"]] } : undefined,
     report: sampleReport(now, h), week: { cost: 14.2, prev: 19.6, electric: 9.5, fuel: 4.7 }, charges: [{ start: now - 30 * h, end: now - 27 * h, from: 41, to: 91, kwh: 14.8, cost: 4.44, estimated: true }] };
 }
 // Home Screen copies of this page keep an old copy for a while (GitHub Pages lets phones cache it ~10 min, iOS longer):
 // version.json is fetched fresh each time, and a newer one reloads the page at an address the phone hasn't cached.
-const PAGE_VERSION = "6";
+const PAGE_VERSION = "9";
 async function checkVersion() {
   try {
     const v = (await (await fetch("version.json?t=" + Date.now(), { cache: "no-store" })).json()).v;
