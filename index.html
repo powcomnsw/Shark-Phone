@@ -244,8 +244,22 @@ async function tripsExcel() {
 // d.report; this code only lays them out. The same block is in webapp/index.html and app/src/main/assets/live/index.html:
 // change both. Page hooks: tripsAll() -> {trips}, tripsExcel() (the Excel button), TRIPS_EDIT (price editing).
 let repTab = "trips", repSub = "weeks", allTrips = null, allBusy = false, priceFor = null, priceVal = 0, xlMsg = null, xlBusy = false, xlLink = null;
+function tripsWeekDays(w) {
+  const top = Math.max(...w.days.map(x => x.e + x.f), 0.01);
+  const short = v => v >= 10 ? "$" + Math.round(v) : "$" + v.toFixed(2);
+  const bars = w.days.map((x, i) => { const v = x.e + x.f, h = v ? Math.max(10, Math.round(v / top * 78)) : 0;
+    return `<div><span class="val">${v ? short(v) : ""}</span>` +
+      (v ? `<i style="height:${h}px">${x.f ? `<b class="f" style="height:${Math.round(x.f / v * 100)}%"></b>` : ""}</i>` : `<i class="z"></i>`) +
+      `<span class="day${i === 6 ? " now" : ""}">${x.day}</span><span class="km">${x.km ? Math.round(x.km) + " km" : ""}</span></div>`; }).join("");
+  return `<div class="b ink"><div class="lab">This week</div><div class="corner">Last week ${money(w.prev || 0)}</div><div class="wbars">${bars}</div>
+    <div style="font-size:26px;font-weight:800;margin-top:10px">${money(w.cost || 0)} · ${Math.round((w.km || 0) * 10) / 10} km</div>
+    <div class="sub" style="font-size:13px;margin-top:4px;opacity:.7"><span class="sq"></span>electric ${money(w.electric || 0)} &nbsp; <span class="sq f"></span>fuel ${money(w.fuel || 0)}</div></div>`;
+}
 function tripsWeekBars(d) {
+  // 8 Dec (owner 15:43): the 7 days up to today, worked out on the unit (TripsReport.weekDays, as the car's This week block); this
+  // code drew Monday-to-Sunday bars and shared the unit's 7-day total out over them. Older units send no days: the old way stays.
   const w = d.week || {}, trips = d.trips || [];
+  if (w.days && w.days.length === 7) return tripsWeekDays(w);
   const now = new Date(), mon = new Date(now.getFullYear(), now.getMonth(), now.getDate() - ((now.getDay() + 6) % 7)).getTime();
   const inWeek = trips.filter(t => { const i = Math.floor((t.start - mon) / 864e5); return i >= 0 && i < 7; });
   const kwhSum = inWeek.reduce((a, t) => a + (t.kwh || 0), 0), lSum = inWeek.reduce((a, t) => a + (t.litres || 0), 0);
@@ -420,7 +434,7 @@ function sample() {
 }
 // Home Screen copies of this page keep an old copy for a while (GitHub Pages lets phones cache it ~10 min, iOS longer):
 // version.json is fetched fresh each time, and a newer one reloads the page at an address the phone hasn't cached.
-const PAGE_VERSION = "9";
+const PAGE_VERSION = "11";
 async function checkVersion() {
   try {
     const v = (await (await fetch("version.json?t=" + Date.now(), { cache: "no-store" })).json()).v;

@@ -11,7 +11,7 @@ truck). It only reads; nothing here reaches or changes the truck.
 - **Try it without a truck:** add `?demo` (truck on) or `?demo=off` (truck off) to the address.
 - **The file:** `v`, `updated` (ms), `state` on / off, `battery` / `fuel` `{pct, km}`, `rangeKm`, `odoKm`,
   `outsideC`, `tyresPsi` [LF, RF, LR, RR], `body` `{locked, doorsOpen, windowsOpen}`, `climate`, `driveMode`,
-  `trip` (in progress), `trips` (newest first, 30), `week` `{cost, prev, electric, fuel}`, `charges` (15). Any
+  `trip` (in progress), `trips` (newest first, 30), `week` `{cost, prev, electric, fuel, km, days}` (days: the 7 days to today, oldest first, `{day, e, f, km}`, 8 Dec), `charges` (15). Any
   reading the car didn't give is absent. Written by `remote/PhoneStatus.kt`; `shark-status.txt` beside it is
   the same as plain lines.
 - Fonts: Archivo (SIL OFL). No BYD imagery in this folder.
