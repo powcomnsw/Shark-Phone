@@ -160,11 +160,14 @@ async function download(path = FILE) {
 // ---- pages ----
 function head(title) {
   const fresh = data && data.state === "on" && Date.now() - data.updated < 4 * 60e3;
-  const label = !data ? (problem ? "No data" : "Loading") : fresh ? "Shark is on" : "Shark is off";
-  return `<div class="top"><h1>${title}</h1><div class="live" id="refresh"><i class="dot ${fresh ? "on" : ""}"></i>${label}</div></div>`;
+  const guarding = data && guardingNow(data);
+  const label = !data ? (problem ? "No data" : "Loading") : fresh ? "Shark is on" : guarding ? "Jaws on · car off" : "Shark is off";
+  return `<div class="top"><h1>${title}</h1><div class="live" id="refresh"><i class="dot ${fresh || guarding ? "on" : ""}"></i>${label}</div></div>`;
 }
+// car-off Jaws: the unit stays up with the Shark off and uploads every 5 minutes, so readings under 8 minutes old are current
+function guardingNow(d) { return !!(d.jaws && d.jaws.carOff && Date.now() - d.updated < 8 * 60e3); }
 function truckPage() {
-  const d = data, fresh = d.state === "on" && Date.now() - d.updated < 4 * 60e3, old = fresh ? "" : " old";
+  const d = data, fresh = (d.state === "on" && Date.now() - d.updated < 4 * 60e3) || guardingNow(d), old = fresh ? "" : " old";
   const seen = fresh ? "" : `<div class="b ink"><div class="lab">Last seen</div><div class="title">${when(d.updated)}</div>
     <div class="sub" style="margin-top:8px;line-height:1.4">The screen in the Shark switches off a few minutes after the Shark does. These are its last readings.</div></div>`;
   const pct = (name, o, k) => !o ? "" : `<div class="b${old}"><div class="lab">${name}</div><div class="big">${o.pct}<small>%</small></div>
@@ -209,8 +212,8 @@ function jawsCard(j) {
   const pic = s && snapPic.at === s.at && snapPic.url ? `<img src="${esc(snapPic.url)}" alt="Last person Jaws saw" style="display:block;width:100%;border-radius:16px;margin-top:12px">
     <div class="sub" style="margin-top:6px">Person · ${esc(s.camera)} · ${shortWhen(s.at)}</div>` : "";
   const last = j.last ? `<div class="line">Last found<span class="val" style="opacity:1;font-weight:600;font-size:14px">${esc(j.last.what)}${j.last.camera ? " · " + esc(j.last.camera) : ""} · ${shortWhen(j.last.at)}${j.last.clips > 1 ? " · " + j.last.clips + " clips" : ""}</span></div>` : "";
-  const batt = j.from != null || j.to != null ? `<div class="line">Battery<span class="val" style="opacity:1;font-weight:600;font-size:14px">${j.from != null ? j.from + "%" : "–"} → ${j.to != null ? j.to + "%" : "–"}</span></div>` : "";
-  return `<div class="b mint"><div class="lab">Jaws armed</div><div class="corner">Since ${shortWhen(j.since)}</div>
+  const batt = j.from != null || j.to != null ? `<div class="line">Battery<span class="val" style="opacity:1;font-weight:600;font-size:14px">${j.from == null && j.to != null ? j.to + "% now" : (j.from != null ? j.from + "%" : "–") + " → " + (j.to != null ? j.to + "%" : "–")}</span></div>` : "";
+  return `<div class="b mint"><div class="lab">${j.carOff ? "Jaws (car off)" : "Jaws armed"}</div><div class="corner">Since ${shortWhen(j.since)}</div>
     <div class="big">${j.kept}<small>clips kept</small></div>${batt}${last}${pic}</div>`;
 }
 function parkedCard(p) {
@@ -425,18 +428,19 @@ function sampleReport(now, h) {
       summary: "Against petrol only, your mix saved $6.95 (44%).", petrol: "8.5 L/100" } };
 }
 function sample() {
-  const now = Date.now(), h = 36e5, off = /demo=off/.test(location.search);
+  const now = Date.now(), h = 36e5, carOff = /demo=caroff/.test(location.search), off = carOff || /demo=off/.test(location.search);
   const t = (ago, km, kwh, litres) => ({ start: now - ago * h, end: now - ago * h + 25 * 6e4, km, kwh, litres, cost: +(kwh * 0.3 + (litres || 0) * 2).toFixed(2) });
-  return { v: 1, updated: off ? now - 5 * h : now - 20e3, app: "0.4.30", state: off ? "off" : "on", battery: { pct: 60, km: 43 }, fuel: { pct: 83, km: 566 }, rangeKm: 609, odoKm: 4812,
+  return { v: 1, updated: carOff ? now - 2 * 6e4 : off ? now - 5 * h : now - 20e3, app: "0.4.30", state: off ? "off" : "on", battery: { pct: 60, km: 43 }, fuel: { pct: 83, km: 566 }, rangeKm: 609, odoKm: 4812,
     outsideC: 17, tyresPsi: [37.9, 37.9, 41.3, 41.6], body: { locked: off, doorsOpen: 0, windowsOpen: 0 }, climate: off ? undefined : { on: true, driver: 21, passenger: 22, fan: 3 }, driveMode: "Eco",
     trip: off ? undefined : t(0.3, 12.4, 2.8, 0), trips: [t(12, 18.4, 3.9, 0), t(23, 18.1, 4.1, 0), t(40, 46, 6.2, 1.4), t(45, 9.2, 2, 0)],
-    jaws: off ? { since: now - 5 * h, kept: 7, from: 72, to: 71, last: { what: "Person", camera: "front, driver", at: now - 40 * 6e4, clips: 2 } } : undefined,
+    jaws: carOff ? { carOff: true, since: now - 47 * 6e4, kept: 12, to: 61, last: { what: "Person", camera: "rear", at: now - 9 * 6e4, clips: 1 } }
+      : off ? { since: now - 5 * h, kept: 7, from: 72, to: 71, last: { what: "Person", camera: "front, driver", at: now - 40 * 6e4, clips: 2 } } : undefined,
     parked: off ? { since: "today 06:10", at: now - 5 * h, big: "5 h 0 min", rows: [["Battery", "72% → 71%"], ["Charging", "none recorded"], ["Jaws", "armed 5 h 0 min"], ["Jaws kept", "3 clips with someone or something"]] } : undefined,
     report: sampleReport(now, h), week: { cost: 14.2, prev: 19.6, electric: 9.5, fuel: 4.7 }, charges: [{ start: now - 30 * h, end: now - 27 * h, from: 41, to: 91, kwh: 14.8, cost: 4.44, estimated: true }] };
 }
 // Home Screen copies of this page keep an old copy for a while (GitHub Pages lets phones cache it ~10 min, iOS longer):
 // version.json is fetched fresh each time, and a newer one reloads the page at an address the phone hasn't cached.
-const PAGE_VERSION = "12";
+const PAGE_VERSION = "13";
 async function checkVersion() {
   try {
     const v = (await (await fetch("version.json?t=" + Date.now(), { cache: "no-store" })).json()).v;
