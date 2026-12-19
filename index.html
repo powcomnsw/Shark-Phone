@@ -170,15 +170,15 @@ function truckPage() {
   const d = data, fresh = (d.state === "on" && Date.now() - d.updated < 4 * 60e3) || guardingNow(d), old = fresh ? "" : " old";
   const seen = fresh ? "" : `<div class="b ink"><div class="lab">Last seen</div><div class="title">${when(d.updated)}</div>
     <div class="sub" style="margin-top:8px;line-height:1.4">The screen in the Shark switches off a few minutes after the Shark does. These are its last readings.</div></div>`;
-  const pct = (name, o, k) => !o ? "" : `<div class="b${old}"><div class="lab">${name}</div><div class="big">${o.pct}<small>%</small></div>
-    <div class="sub" style="margin-top:6px">${o.km != null ? o.km + " km" : "&nbsp;"}</div><div class="meter ${k}"><i style="width:${o.pct}%"></i></div></div>`;
+  const pct = (name, o, k) => !o ? "" : `<div class="b${old}"><div class="lab">${name}</div><div class="big">${Number(o.pct)}<small>%</small></div>
+    <div class="sub" style="margin-top:6px">${o.km != null ? Number(o.km) + " km" : "&nbsp;"}</div><div class="meter ${k}"><i style="width:${Number(o.pct)}%"></i></div></div>`;
   const body = d.body || {};
   const lock = [body.locked == null ? null : body.locked ? "Locked" : "Unlocked",
     body.doorsOpen == null ? null : body.doorsOpen ? body.doorsOpen + (body.doorsOpen > 1 ? " doors open" : " door open") : "doors closed",
     body.windowsOpen == null ? null : body.windowsOpen ? body.windowsOpen + (body.windowsOpen > 1 ? " windows open" : " window open") : "windows closed"].filter(Boolean).join(" · ");
   const ty = d.tyresPsi;
   const tyres = !ty ? "" : `<div class="kv">${["Front left", "Front right", "Rear left", "Rear right"].map((n, i) =>
-    `<div><span class="sub">${n}</span><b class="val">${ty[i] == null ? "–" : ty[i]}</b></div>`).join("")}</div>`;
+    `<div><span class="sub">${n}</span><b class="val">${ty[i] == null ? "–" : Number(ty[i])}</b></div>`).join("")}</div>`;
   const facts = [["Range", d.rangeKm != null ? d.rangeKm + " km" : null], ["Odometer", d.odoKm != null ? d.odoKm.toLocaleString() + " km" : null],
     ["Drive mode", d.driveMode], ["Outside", d.outsideC != null ? d.outsideC + "°" : null],
     ["Climate", d.climate ? (d.climate.on ? "On, set to " + d.climate.driver + "°" : "Off") : null]].filter(f => f[1] != null);
@@ -190,7 +190,7 @@ function truckPage() {
       <div style="font-size:20px;font-weight:800;margin-top:4px">Open live controls</div><div class="sub" style="margin-top:4px">Climate, drive mode, music and setup. Your phone needs to be on the Shark's Wi-Fi.</div></a>` : "") +
     (d.parked && !d.trip ? parkedCard(d.parked) : "") +
     (d.trip ? `<div class="b mint"><div class="lab">This trip</div><div class="corner">Started ${shortWhen(d.trip.start)}</div>
-      <div class="big">${d.trip.km}<small>km</small></div><div class="sub" style="margin-top:6px">${tripBits(d.trip)}</div></div>` : "");
+      <div class="big">${Number(d.trip.km)}<small>km</small></div><div class="sub" style="margin-top:6px">${tripBits(d.trip)}</div></div>` : "");
 }
 // 0.6.17: Jaws while armed, and "Since you parked" in the Shark's own words (ParkedReceipt on the unit)
 let snapPic = { at: 0, url: null, busy: false };
@@ -211,16 +211,16 @@ function jawsCard(j) {
   }
   const pic = s && snapPic.at === s.at && snapPic.url ? `<img src="${esc(snapPic.url)}" alt="Last person Jaws saw" style="display:block;width:100%;border-radius:16px;margin-top:12px">
     <div class="sub" style="margin-top:6px">Person · ${esc(s.camera)} · ${shortWhen(s.at)}</div>` : "";
-  const last = j.last ? `<div class="line">Last found<span class="val" style="opacity:1;font-weight:600;font-size:14px">${esc(j.last.what)}${j.last.camera ? " · " + esc(j.last.camera) : ""} · ${shortWhen(j.last.at)}${j.last.clips > 1 ? " · " + j.last.clips + " clips" : ""}</span></div>` : "";
-  const batt = j.from != null || j.to != null ? `<div class="line">Battery<span class="val" style="opacity:1;font-weight:600;font-size:14px">${j.from == null && j.to != null ? j.to + "% now" : (j.from != null ? j.from + "%" : "–") + " → " + (j.to != null ? j.to + "%" : "–")}</span></div>` : "";
+  const last = j.last ? `<div class="line">Last found<span class="val" style="opacity:1;font-weight:600;font-size:14px">${esc(j.last.what)}${j.last.camera ? " · " + esc(j.last.camera) : ""} · ${shortWhen(j.last.at)}${j.last.clips > 1 ? " · " + Number(j.last.clips) + " clips" : ""}</span></div>` : "";
+  const batt = j.from != null || j.to != null ? `<div class="line">Battery<span class="val" style="opacity:1;font-weight:600;font-size:14px">${j.from == null && j.to != null ? Number(j.to) + "% now" : (j.from != null ? Number(j.from) + "%" : "–") + " → " + (j.to != null ? Number(j.to) + "%" : "–")}</span></div>` : "";
   return `<div class="b mint"><div class="lab">${j.carOff ? "Jaws (car off)" : "Jaws armed"}</div><div class="corner">Since ${shortWhen(j.since)}</div>
-    <div class="big">${j.kept}<small>clips kept</small></div>${batt}${last}${pic}</div>`;
+    <div class="big">${Number(j.kept)}<small>clips kept</small></div>${batt}${last}${pic}</div>`;
 }
 function parkedCard(p) {
   return `<div class="b"><div class="lab">Since you parked</div><div class="corner">${esc(p.since)}</div><div class="big" style="font-size:40px">${esc(p.big)}</div>
     ${(p.rows || []).map(r => `<div class="line">${esc(r[0])}<span class="val" style="opacity:1;font-weight:600;font-size:14px">${esc(r[1])}</span></div>`).join("")}</div>`;
 }
-const tripBits = t => [t.kwh != null ? t.kwh + " kWh" : null, t.litres ? t.litres + " L" : null, money(t.cost), t.estimated ? "estimated" : null].filter(Boolean).join(" · ") || "Energy not reported";
+const tripBits = t => [t.kwh != null ? Number(t.kwh) + " kWh" : null, t.litres ? Number(t.litres) + " L" : null, money(t.cost), t.estimated ? "estimated" : null].filter(Boolean).join(" · ") || "Energy not reported";
 // the Dropbox page's hooks for the shared Trips code below: it only reads (no price changes), and opens the newest
 // workbook the Shark sent to Dropbox
 let d = null;   // the shared code reads the status as d
@@ -255,7 +255,7 @@ function tripsWeekDays(w) {
   const bars = w.days.map((x, i) => { const v = x.e + x.f, h = v ? Math.max(10, Math.round(v / top * 78)) : 0;
     return `<div><span class="val">${v ? short(v) : ""}</span>` +
       (v ? `<i style="height:${h}px">${x.f ? `<b class="f" style="height:${Math.round(x.f / v * 100)}%"></b>` : ""}</i>` : `<i class="z"></i>`) +
-      `<span class="day${(marked ? x.today : i === 6) ? " now" : ""}">${x.day}</span><span class="km">${x.km ? Math.round(x.km) + " km" : ""}</span></div>`; }).join("");
+      `<span class="day${(marked ? x.today : i === 6) ? " now" : ""}">${esc(x.day)}</span><span class="km">${x.km ? Math.round(x.km) + " km" : ""}</span></div>`; }).join("");
   return `<div class="b ink"><div class="lab">This week</div><div class="corner">Last week ${money(w.prev || 0)}</div><div class="wbars">${bars}</div>
     <div style="font-size:26px;font-weight:800;margin-top:10px">${money(w.cost || 0)} · ${Math.round((w.km || 0) * 10) / 10} km</div>
     <div class="sub" style="font-size:13px;margin-top:4px;opacity:.7"><span class="sq"></span>electric ${money(w.electric || 0)} &nbsp; <span class="sq f"></span>fuel ${money(w.fuel || 0)}</div></div>`;
@@ -285,19 +285,19 @@ function tripsWeekBars(d) {
     <div style="font-size:26px;font-weight:800;margin-top:10px">${money(w.cost || 0)} · ${Math.round(weekKm * 10) / 10} km</div>
     <div class="sub" style="font-size:13px;margin-top:4px;opacity:.7"><span class="sq"></span>electric ${money(w.electric || 0)} &nbsp; <span class="sq f"></span>fuel ${money(w.fuel || 0)}</div></div>`;
 }
-const tripRow = t => `<div class="tr${!t.live && TRIPS_EDIT ? " tap" : ""}"${!t.live && TRIPS_EDIT ? ` data-edit="${t.start}"` : ""}><div class="tl"><div class="w">${esc(t.title)}</div><div class="s">${esc(t.sub)}</div></div><div class="k">${Number(t.km).toFixed(1)}<small>km</small></div></div>`;
+const tripRow = t => `<div class="tr${!t.live && TRIPS_EDIT ? " tap" : ""}"${!t.live && TRIPS_EDIT ? ` data-edit="${Number(t.start)}"` : ""}><div class="tl"><div class="w">${esc(t.title)}</div><div class="s">${esc(t.sub)}</div></div><div class="k">${Number(t.km).toFixed(1)}<small>km</small></div></div>`;
 function tripsPage() {
   const r = d.report;
   const pills = (key, cur, list) => list.map(([v, label]) => `<button class="pill s ${cur === v ? "on" : ""}" data-${key}="${v}">${label}</button>`).join("");
   const tabs = `<div class="row" style="margin-top:0">${pills("rt", repTab, [["trips", "Trips"], ["charging", "Charging"], ["reports", "Reports"]])}</div>`;
   // a Shark not yet on 0.6.2 sends no report: its last trips as before, so the hosted page still works in between
-  if (!r) return head("Trips") + tripsWeekBars(d) + `<div class="b">${(d.trips || []).map(t => `<div class="line">${shortWhen(t.start)} · ${t.km} km<span>${[t.kwh != null ? t.kwh + " kWh" : null, t.litres ? t.litres + " L" : null, money(t.cost)].filter(Boolean).join(" · ") || "Energy not reported"}</span></div>`).join("") || `<p class="sub">No trips recorded yet</p>`}
+  if (!r) return head("Trips") + tripsWeekBars(d) + `<div class="b">${(d.trips || []).map(t => `<div class="line">${shortWhen(t.start)} · ${Number(t.km)} km<span>${[t.kwh != null ? Number(t.kwh) + " kWh" : null, t.litres ? Number(t.litres) + " L" : null, money(t.cost)].filter(Boolean).join(" · ") || "Energy not reported"}</span></div>`).join("") || `<p class="sub">No trips recorded yet</p>`}
     <p class="sub" style="font-size:12px">Update Shark Central on the Shark for its full trip records here.</p></div>`;
   if (allTrips && allTrips.length !== r.tripCount) allTrips = null;   // a new trip since "Show all": back to the newest
   let body;
   if (repTab === "charging") {
     const charges = d.charges || [];
-    body = charges.length ? charges.map(c => `<div class="line">${shortWhen(c.start)} · ${c.from}% → ${c.to}%<span>${[c.kwh != null ? "+" + c.kwh + " kWh" : null, money(c.cost), c.estimated ? "estimated" : null].filter(Boolean).join(" · ")}</span></div>`).join("") : `<p class="sub">No charges recorded yet</p>`;
+    body = charges.length ? charges.map(c => `<div class="line">${shortWhen(c.start)} · ${Number(c.from)}% → ${Number(c.to)}%<span>${[c.kwh != null ? "+" + Number(c.kwh) + " kWh" : null, money(c.cost), c.estimated ? "estimated" : null].filter(Boolean).join(" · ")}</span></div>`).join("") : `<p class="sub">No charges recorded yet</p>`;
   } else if (repTab === "reports") {
     const sub = `<div class="row" style="margin-top:8px">${pills("rs", repSub, [["weeks", "Weeks"], ["months", "Months"], ["cost", "Cost per km"]])}</div>`;
     if (repSub === "cost") {
@@ -313,10 +313,10 @@ function tripsPage() {
     const shown = list.filter(t => !t.live).length;
     body = `<div class="sub" style="margin-top:10px">${esc(r.prices && r.prices.text || "")}</div>` +
       (list.length ? list.map(tripRow).join("") : `<p class="sub">No trips yet. Each one is recorded from the car going into Ready to it leaving Ready.</p>`) +
-      (shown < r.tripCount ? `<div class="row"><button class="pill" data-all="1">${allBusy ? "Loading…" : "Show all " + r.tripCount + " trips"}</button></div>` : "") +
+      (shown < r.tripCount ? `<div class="row"><button class="pill" data-all="1">${allBusy ? "Loading…" : "Show all " + Number(r.tripCount) + " trips"}</button></div>` : "") +
       (TRIPS_EDIT && list.length ? `<p class="sub" style="font-size:12px">Tap a trip to give it its own electricity price, for a public charger.</p>` : "");
   }
-  const totals = (r.totals || []).map(t => `<div class="tr"><div class="tl"><div class="w">${esc(t.name)} · ${t.trips} trip${t.trips === 1 ? "" : "s"}</div><div class="s">${esc(t.sub)}</div></div><div class="m">${esc(t.cost)}<small>${esc(t.km)} km</small></div></div>`).join("");
+  const totals = (r.totals || []).map(t => `<div class="tr"><div class="tl"><div class="w">${esc(t.name)} · ${Number(t.trips)} trip${t.trips === 1 ? "" : "s"}</div><div class="s">${esc(t.sub)}</div></div><div class="m">${esc(t.cost)}<small>${esc(t.km)} km</small></div></div>`).join("");
   const excel = repTab === "reports" ? `<div class="b ink"><div class="lab">Excel</div><p style="opacity:.75;font-size:13px">${esc(xlMsg || TRIPS_EXCEL_TEXT)}</p>
     <div class="row">${xlLink ? `<a class="pill on" href="${xlLink}" target="_blank" rel="noopener" download>Download</a>` : ""}<button class="pill ${xlLink ? "" : "on"}" data-xl="1">${xlBusy ? "Working…" : TRIPS_EXCEL_BUTTON}</button></div></div>` : "";
   return head("Trips") + tripsWeekBars(d) + (totals ? `<div class="b">${totals}</div>` : "") + `<div class="b">${tabs}${body}</div>` + excel + priceSheet(r);
@@ -440,7 +440,7 @@ function sample() {
 }
 // Home Screen copies of this page keep an old copy for a while (GitHub Pages lets phones cache it ~10 min, iOS longer):
 // version.json is fetched fresh each time, and a newer one reloads the page at an address the phone hasn't cached.
-const PAGE_VERSION = "13";
+const PAGE_VERSION = "14";
 async function checkVersion() {
   try {
     const v = (await (await fetch("version.json?t=" + Date.now(), { cache: "no-store" })).json()).v;
